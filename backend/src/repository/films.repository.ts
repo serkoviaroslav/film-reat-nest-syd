@@ -10,9 +10,23 @@ export abstract class FilmsRepository {
 
   abstract findById(id: string): Promise<FilmWithScheduleDto | null>;
 
+  /**
+   * Атомарно занимает места на сеансе.
+   * Возвращает false, если хотя бы одно из мест уже занято.
+   */
   abstract takeSeats(
     filmId: string,
     sessionId: string,
     seats: string[],
   ): Promise<boolean>;
+
+  /**
+   * Освобождает места. Нужно, чтобы откатить уже занятые места,
+   * если следующий сеанс в том же заказе занять не удалось.
+   */
+  abstract releaseSeats(
+    filmId: string,
+    sessionId: string,
+    seats: string[],
+  ): Promise<void>;
 }

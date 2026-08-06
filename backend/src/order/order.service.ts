@@ -10,6 +10,12 @@ import { FilmWithScheduleDto } from '../films/dto/films.dto';
 import { FilmsRepository } from '../repository/films.repository';
 import { CreateOrderDto, OrderTicketDto } from './dto/order.dto';
 
+interface Booking {
+  filmId: string;
+  sessionId: string;
+  places: string[];
+}
+
 @Injectable()
 export class OrderService {
   constructor(private readonly filmsRepository: FilmsRepository) {}
@@ -24,7 +30,7 @@ export class OrderService {
     }
 
     const films = new Map<string, FilmWithScheduleDto>();
-    const booking = new Map<string, string[]>();
+    const bookings = new Map<string, Booking>();
     const items: OrderTicketDto[] = [];
 
     for (const ticket of tickets) {
@@ -48,14 +54,20 @@ export class OrderService {
 
       const place = `${ticket.row}:${ticket.seat}`;
       const key = `${film.id}:${session.id}`;
-      const places = booking.get(key) ?? [];
+      const booking = bookings.get(key) ?? {
+        filmId: film.id,
+        sessionId: session.id,
+        places: [],
+      };
 
-      if (session.taken.includes(place) || places.includes(place)) {
-        throw new BadRequestException(`Место ${place} уже забронировано`);
+      // Одно и то же место дважды в пределах одного заказа.
+      // Занятость в базе здесь не проверяем: это сделает takeSeats атомарно.
+      if (booking.places.includes(place)) {
+        throw new BadRequestException(`Место ${place} указано в заказе дважды`);
       }
 
-      places.push(place);
-      booking.set(key, places);
+      booking.places.push(place);
+      bookings.set(key, booking);
 
       items.push({
         id: randomUUID(),
@@ -68,11 +80,45 @@ export class OrderService {
       });
     }
 
-    for (const [key, places] of booking) {
-      const [filmId, sessionId] = key.split(':');
-      await this.filmsRepository.takeSeats(filmId, sessionId, places);
-    }
+    await this.applyBookings([...bookings.values()]);
 
     return { total: items.length, items };
+  }
+
+  /**
+   * Занимает места по сеансам. Каждый сеанс обновляется атомарно.
+   * Если очередной сеанс занять не удалось, уже занятые места освобождаются,
+   * чтобы заказ не остался проведённым наполовину.
+   */
+  private async applyBookings(bookings: Booking[]): Promise<void> {
+    const applied: Booking[] = [];
+
+    for (const booking of bookings) {
+      const taken = await this.filmsRepository.takeSeats(
+        booking.filmId,
+        booking.sessionId,
+        booking.places,
+      );
+
+      if (!taken) {
+        await this.rollback(applied);
+
+        throw new BadRequestException(
+          `Места ${booking.places.join(', ')} уже забронированы`,
+        );
+      }
+
+      applied.push(booking);
+    }
+  }
+
+  private async rollback(applied: Booking[]): Promise<void> {
+    for (const booking of applied) {
+      await this.filmsRepository.releaseSeats(
+        booking.filmId,
+        booking.sessionId,
+        booking.places,
+      );
+    }
   }
 }

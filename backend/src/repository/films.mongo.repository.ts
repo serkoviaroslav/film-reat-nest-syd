@@ -39,14 +39,33 @@ export class FilmsMongoRepository implements FilmsRepository {
     sessionId: string,
     seats: string[],
   ): Promise<boolean> {
+    // Проверка занятости и запись — одна операция обновления документа,
+    // поэтому два параллельных заказа не могут занять одно место.
+    // Условие $nin не даст фильтру совпасть, если хоть одно место уже в taken.
     const result = await this.filmModel
       .updateOne(
-        { id: filmId, 'schedule.id': sessionId },
+        {
+          id: filmId,
+          schedule: { $elemMatch: { id: sessionId, taken: { $nin: seats } } },
+        },
         { $addToSet: { 'schedule.$.taken': { $each: seats } } },
       )
       .exec();
 
     return result.modifiedCount > 0;
+  }
+
+  async releaseSeats(
+    filmId: string,
+    sessionId: string,
+    seats: string[],
+  ): Promise<void> {
+    await this.filmModel
+      .updateOne(
+        { id: filmId, 'schedule.id': sessionId },
+        { $pull: { 'schedule.$.taken': { $in: seats } } },
+      )
+      .exec();
   }
 
   private toFilmDto(film: Film): FilmDto {
