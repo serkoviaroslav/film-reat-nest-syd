@@ -1,15 +1,14 @@
 import { Module } from '@nestjs/common';
-import { MongooseModule } from '@nestjs/mongoose';
+import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { Film, FilmSchema } from './film.schema';
-import { FilmsMongoRepository } from './films.mongo.repository';
+import { FilmEntity } from './film.entity';
 import { FilmsRepository } from './films.repository';
+import { FilmsTypeormRepository } from './films.typeorm.repository';
+import { ScheduleEntity } from './schedule.entity';
 
 @Module({
-  imports: [
-    MongooseModule.forFeature([{ name: Film.name, schema: FilmSchema }]),
-  ],
-  providers: [{ provide: FilmsRepository, useClass: FilmsMongoRepository }],
+  imports: [TypeOrmModule.forFeature([FilmEntity, ScheduleEntity])],
+  providers: [{ provide: FilmsRepository, useClass: FilmsTypeormRepository }],
   exports: [FilmsRepository],
 })
 export class RepositoryModule {}
