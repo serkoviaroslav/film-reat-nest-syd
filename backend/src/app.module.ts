@@ -22,20 +22,19 @@ import { ScheduleEntity } from './repository/schedule.entity';
     }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => {
-        const databaseUrl = new URL(configService.get<string>('DATABASE_URL'));
-
-        return {
-          type: 'postgres' as const,
-          host: databaseUrl.hostname,
-          port: Number(databaseUrl.port) || 5432,
-          database: databaseUrl.pathname.replace(/^\//, ''),
-          username: configService.get<string>('DATABASE_USERNAME'),
-          password: configService.get<string>('DATABASE_PASSWORD'),
-          entities: [FilmEntity, ScheduleEntity],
-          synchronize: false,
-        };
-      },
+      useFactory: (configService: ConfigService) => ({
+        type: configService.get<string>(
+          'DATABASE_DRIVER',
+          'postgres',
+        ) as 'postgres',
+        host: configService.get<string>('DATABASE_HOST'),
+        port: Number(configService.get<string>('DATABASE_PORT')),
+        database: configService.get<string>('DATABASE_NAME'),
+        username: configService.get<string>('DATABASE_USERNAME'),
+        password: configService.get<string>('DATABASE_PASSWORD'),
+        entities: [FilmEntity, ScheduleEntity],
+        synchronize: false,
+      }),
     }),
     FilmsModule,
     OrderModule,
