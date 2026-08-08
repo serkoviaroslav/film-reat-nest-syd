@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - review-2
   workflow_dispatch:
 
 env:
@@ -67,9 +68,3 @@ jobs:
             ${{ env.REGISTRY }}/${{ github.repository_owner }}/film-${{ matrix.service }}:${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
-on:
-  push:
-    branches:
-      - main
-      - review-2
-  workflow_dispatch:
