@@ -19,7 +19,6 @@ async function bootstrap() {
     new ValidationPipe({
       whitelist: true,
       transform: true,
-      forbidNonWhitelisted: true,
     }),
   );
   await app.listen(configService.get<number>('PORT', 3000));
